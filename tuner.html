@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cyber Tuner Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;900&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-deep: #080914;
+            --bg-panel: #111222;
+            --neon-cyan: #00f3ff;
+            --neon-purple: #bc13fe;
+            --neon-green: #00ff66;
+            --neon-red: #ff2a2a;
+            --text-color: #e0e0e0;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+
+        body {
+            margin: 0;
+            height: 100vh;
+            background-color: var(--bg-deep);
+            background-image: radial-gradient(circle at 50% -20%, #1e1035 0%, var(--bg-deep) 60%);
+            font-family: 'Orbitron', sans-serif;
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* --- 1. 顶部仪表盘 (全宽) --- */
+        .top-section {
+            flex: 0 0 auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 30px;
+            padding-bottom: 20px;
+            position: relative;
+        }
+
+        .note-display {
+            font-size: 5rem;
+            font-weight: 900;
+            color: #fff;
+            text-shadow: 0 0 20px var(--neon-cyan);
+            line-height: 1;
+            margin-bottom: 5px;
+        }
+
+        .freq-display {
+            font-family: 'Roboto Mono', monospace;
+            color: var(--neon-cyan);
+            font-size: 1.1rem;
+            letter-spacing: 1px;
+            margin-bottom: 25px;
+        }
+
+        /* 全宽线性刻度尺 */
+        .meter-wrapper {
+            width: 100%;
+            height: 60px;
+            position: relative;
+            background: linear-gradient(to bottom, rgba(0,0,0,0), rgba(0,243,255,0.05));
+            border-top: 1px solid rgba(255,255,255,0.1);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            overflow: hidden;
+        }
+
+        /* 刻度线容器 */
+        .ticks-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            width: 100%;
+            height: 100%;
+            padding: 0 20px; /* 两边留白 */
+        }
+
+        .tick {
+            width: 1px;
+            background: #444;
+            height: 15px; /* 普通刻度高度 */
+            position: relative;
+        }
+        
+        .tick.major { height: 30px; background: #666; } /* 主刻度 */
+        
+        .tick.center { 
+            width: 2px; 
+            background: var(--neon-green); 
+            height: 100%; 
+            box-shadow: 0 0 15px var(--neon-green);
+            z-index: 2;
+        }
+
+        /* 刻度数值 (-50, 0, +50) */
+        .tick-label {
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.7rem;
+            color: #666;
+            font-family: 'Roboto Mono';
+        }
+        .tick.center .tick-label { color: var(--neon-green); font-weight: bold; top: auto; bottom: 5px; }
+
+        /* 滑块指针 */
+        .pointer {
+            position: absolute;
+            top: 0; left: 50%;
+            width: 4px; height: 100%;
+            background: #fff;
+            box-shadow: 0 0 10px #fff, 0 0 20px var(--neon-cyan);
+            transform: translateX(-50%);
+            transition: left 0.1s linear, background 0.2s, box-shadow 0.2s;
+            z-index: 5;
+        }
+
+        /* 状态文字 */
+        .status-text {
+            margin-top: 10px;
+            font-size: 0.9rem;
+            letter-spacing: 3px;
+            font-weight: bold;
+            text-transform: uppercase;
+            height: 20px;
+            text-shadow: 0 0 10px currentColor;
+        }
+
+        /* --- 2. 分割线 (单线流光) --- */
+        .divider-line {
+            width: 100%;
+            height: 2px;
+            background: #222;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+
+        .divider-flow {
+            position: absolute;
+            top: 0; left: -50%;
+            width: 50%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, var(--neon-purple), var(--neon-cyan), transparent);
+            filter: blur(2px);
+            animation: dividerFlow 4s linear infinite;
+        }
+
+        @keyframes dividerFlow {
+            0% { left: -50%; }
+            100% { left: 100%; }
+        }
+
+        /* --- 3. 底部区域 (吉他 + 按钮) --- */
+        .bottom-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: var(--bg-panel);
+            position: relative;
+            padding-top: 30px;
+        }
+
+        /* 按钮组 */
+        .controls {
+            display: flex;
+            gap: 40px;
+            margin-bottom: 20px;
+            z-index: 10;
+        }
+
+        /* 流光按钮 (慢速版) */
+        .cyber-btn {
+            position: relative;
+            background: rgba(0,0,0,0.6);
+            border: none;
+            color: #aaa;
+            padding: 12px 25px;
+            font-family: 'Orbitron';
+            font-size: 0.85rem;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: color 0.3s;
+        }
+
+        .cyber-btn span {
+            position: absolute;
+            background: var(--neon-cyan);
+        }
+        /* 这里的动画时间改为 3s (更慢) */
+        .cyber-btn span:nth-child(1) { top: 0; left: -100%; width: 100%; height: 2px; background: linear-gradient(90deg, transparent, var(--neon-cyan)); animation: flowTop 3s linear infinite; }
+        .cyber-btn span:nth-child(2) { top: -100%; right: 0; width: 2px; height: 100%; background: linear-gradient(180deg, transparent, var(--neon-cyan)); animation: flowRight 3s linear infinite; animation-delay: 0.75s; }
+        .cyber-btn span:nth-child(3) { bottom: 0; right: -100%; width: 100%; height: 2px; background: linear-gradient(270deg, transparent, var(--neon-cyan)); animation: flowBottom 3s linear infinite; animation-delay: 1.5s; }
+        .cyber-btn span:nth-child(4) { bottom: -100%; left: 0; width: 2px; height: 100%; background: linear-gradient(360deg, transparent, var(--neon-cyan)); animation: flowLeft 3s linear infinite; animation-delay: 2.25s; }
+
+        @keyframes flowTop { 0% { left: -100%; } 50%,100% { left: 100%; } }
+        @keyframes flowRight { 0% { top: -100%; } 50%,100% { top: 100%; } }
+        @keyframes flowBottom { 0% { right: -100%; } 50%,100% { right: 100%; } }
+        @keyframes flowLeft { 0% { bottom: -100%; } 50%,100% { bottom: 100%; } }
+
+        .cyber-btn.active {
+            color: #fff;
+            background: rgba(0, 243, 255, 0.15);
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.2);
+        }
+
+        /* 吉他容器 */
+        .guitar-wrapper {
+            flex: 1;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            overflow: hidden; /* 防止SVG溢出 */
+        }
+
+        svg {
+            filter: drop-shadow(0 10px 30px rgba(0,0,0,0.8));
+            max-width: 100%;
+            height: auto;
+        }
+
+        /* SVG 内部样式 */
+        .string { stroke-opacity: 0.4; transition: all 0.2s; }
+        .string.active { stroke: var(--neon-cyan); stroke-opacity: 1; filter: drop-shadow(0 0 8px var(--neon-cyan)); stroke-width: 4 !important; }
+        .string.tuned { stroke: var(--neon-green); stroke-opacity: 1; filter: drop-shadow(0 0 10px var(--neon-green)); animation: vibrate 0.2s infinite; }
+        @keyframes vibrate { 0%,100%{transform:translateX(0)} 50%{transform:translateX(1px)} }
+
+        .peg-bg { fill: #1a1a1a; stroke: #444; stroke-width: 1; transition: all 0.3s; }
+        .peg-text { fill: #666; font-family: 'Roboto Mono'; font-weight: bold; pointer-events: none; }
+        .peg-group { cursor: pointer; }
+        
+        .peg-group.active .peg-bg { stroke: var(--neon-cyan); fill: #000; filter: drop-shadow(0 0 8px var(--neon-cyan)); }
+        .peg-group.active .peg-text { fill: #fff; }
+
+        /* 启动遮罩 */
+        #splash { position: fixed; inset: 0; background: #080914; z-index: 999; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+    </style>
+</head>
+<body>
+
+    <div id="splash">
+        <h1 style="font-size: 2.5rem; color: var(--neon-cyan); margin-bottom: 20px;">SYSTEM INITIALIZING</h1>
+        <button class="cyber-btn active" id="start-btn" style="padding: 15px 40px; font-size: 1rem;">
+            <span></span><span></span><span></span><span></span>
+            START ENGINE
+        </button>
+    </div>
+
+    <div class="top-section">
+        <div class="note-display" id="note-name">--</div>
+        <div class="freq-display" id="freq-val">STANDBY</div>
+
+        <div class="meter-wrapper">
+            <div class="ticks-container">
+                <div class="tick major"><div class="tick-label">-50</div></div>
+                <div class="tick"></div><div class="tick"></div><div class="tick"></div><div class="tick"></div>
+                <div class="tick major"><div class="tick-label">-25</div></div>
+                <div class="tick"></div><div class="tick"></div><div class="tick"></div><div class="tick"></div>
+                
+                <div class="tick center"></div>
+
+                <div class="tick"></div><div class="tick"></div><div class="tick"></div><div class="tick"></div>
+                <div class="tick major"><div class="tick-label">+25</div></div>
+                <div class="tick"></div><div class="tick"></div><div class="tick"></div><div class="tick"></div>
+                <div class="tick major"><div class="tick-label">+50</div></div>
+            </div>
+            
+            <div class="pointer" id="pointer"></div>
+        </div>
+        
+        <div class="status-text" id="status-text"></div>
+    </div>
+
+    <div class="divider-line">
+        <div class="divider-flow"></div>
+    </div>
+
+    <div class="bottom-section">
+        <div class="controls">
+            <button class="cyber-btn active" id="btn-auto" onclick="setMode('auto')">
+                <span></span><span></span><span></span><span></span>
+                AUTO DETECT
+            </button>
+            <button class="cyber-btn" id="btn-manual" onclick="setMode('manual')">
+                <span></span><span></span><span></span><span></span>
+                MANUAL LOCK
+            </button>
+        </div>
+
+        <div class="guitar-wrapper">
+            <svg viewBox="0 0 400 420" width="400" height="420">
+                <defs>
+                    <linearGradient id="headstockGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#2a1a4a"/> <stop offset="100%" stop-color="#0b0514"/> </linearGradient>
+                    <linearGradient id="stringMetal" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stop-color="#555"/>
+                        <stop offset="50%" stop-color="#aaa"/>
+                        <stop offset="100%" stop-color="#555"/>
+                    </linearGradient>
+                    <filter id="purpleGlow">
+                        <feGaussianBlur stdDeviation="5" result="coloredBlur"/>
+                        <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                    </filter>
+                </defs>
+
+                <path d="M 140 420 
+                         L 100 80 
+                         Q 100 40 140 40 
+                         L 260 40 
+                         Q 300 40 300 80 
+                         L 260 420 
+                         Z" 
+                      fill="url(#headstockGrad)" stroke="#7e00ff" stroke-width="3" filter="url(#purpleGlow)"/>
+
+                <rect x="140" y="380" width="120" height="10" fill="#444" />
+
+                <circle cx="125" cy="100" r="8" fill="#777"/>
+                <circle cx="125" cy="190" r="8" fill="#777"/>
+                <circle cx="125" cy="280" r="8" fill="#777"/>
+                
+                <circle cx="275" cy="100" r="8" fill="#777"/>
+                <circle cx="275" cy="190" r="8" fill="#777"/>
+                <circle cx="275" cy="280" r="8" fill="#777"/>
+
+                <g stroke="url(#stringMetal)" stroke-linecap="round">
+                    <line x1="125" y1="100" x2="150" y2="420" class="string" id="str-0" stroke-width="4.0"/>
+                    <line x1="125" y1="190" x2="170" y2="420" class="string" id="str-1" stroke-width="3.2"/>
+                    <line x1="125" y1="280" x2="190" y2="420" class="string" id="str-2" stroke-width="2.6"/>
+                    
+                    <line x1="275" y1="100" x2="250" y2="420" class="string" id="str-3" stroke-width="2.2"/>
+                    <line x1="275" y1="190" x2="230" y2="420" class="string" id="str-4" stroke-width="1.6"/>
+                    <line x1="275" y1="280" x2="210" y2="420" class="string" id="str-5" stroke-width="1.0"/>
+                </g>
+
+                <g class="peg-group" id="peg-0" onclick="selectString(0)">
+                    <rect x="50" y="80" width="50" height="40" rx="4" class="peg-bg"/>
+                    <text x="75" y="105" text-anchor="middle" class="peg-text">E2</text>
+                </g>
+                <g class="peg-group" id="peg-1" onclick="selectString(1)">
+                    <rect x="50" y="170" width="50" height="40" rx="4" class="peg-bg"/>
+                    <text x="75" y="195" text-anchor="middle" class="peg-text">A2</text>
+                </g>
+                <g class="peg-group" id="peg-2" onclick="selectString(2)">
+                    <rect x="50" y="260" width="50" height="40" rx="4" class="peg-bg"/>
+                    <text x="75" y="285" text-anchor="middle" class="peg-text">D3</text>
+                </g>
+
+                <g class="peg-group" id="peg-3" onclick="selectString(3)">
+                    <rect x="300" y="80" width="50" height="40" rx="4" class="peg-bg"/>
+                    <text x="325" y="105" text-anchor="middle" class="peg-text">G3</text>
+                </g>
+                <g class="peg-group" id="peg-4" onclick="selectString(4)">
+                    <rect x="300" y="170" width="50" height="40" rx="4" class="peg-bg"/>
+                    <text x="325" y="195" text-anchor="middle" class="peg-text">B3</text>
+                </g>
+                <g class="peg-group" id="peg-5" onclick="selectString(5)">
+                    <rect x="300" y="260" width="50" height="40" rx="4" class="peg-bg"/>
+                    <text x="325" y="285" text-anchor="middle" class="peg-text">E4</text>
+                </g>
+            </svg>
+        </div>
+    </div>
+
+    <script>
+        const strings = [
+            { note: "E", freq: 82.41 }, { note: "A", freq: 110.00 },
+            { note: "D", freq: 146.83 }, { note: "G", freq: 196.00 },
+            { note: "B", freq: 246.94 }, { note: "E", freq: 329.63 }
+        ];
+        let audioCtx, analyser, dataArray, isRunning = false, mode = 'auto', currentIdx = -1;
+        let smoothCents = 0;
+
+        document.getElementById('start-btn').addEventListener('click', async () => {
+            try {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                analyser = audioCtx.createAnalyser(); analyser.fftSize = 4096;
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false } });
+                const src = audioCtx.createMediaStreamSource(stream);
+                const filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 1000;
+                src.connect(filter); filter.connect(analyser);
+                dataArray = new Float32Array(analyser.fftSize);
+                document.getElementById('splash').style.display = 'none';
+                isRunning = true; process();
+            } catch (e) { alert("Mic Error: " + e); }
+        });
+
+        function autoCorrelate(buf, sr) {
+            let size = buf.length, rms = 0;
+            for (let i=0; i<size; i++) rms += buf[i]*buf[i];
+            rms = Math.sqrt(rms/size); if (rms<0.015) return -1;
+            let r1=0, r2=size-1, thres=0.2;
+            for (let i=0; i<size/2; i++) if (Math.abs(buf[i])<thres) {r1=i; break;}
+            for (let i=1; i<size/2; i++) if (Math.abs(buf[size-i])<thres) {r2=size-i; break;}
+            buf = buf.slice(r1, r2); size = buf.length;
+            let c = new Array(size).fill(0);
+            for (let i=0; i<size; i++) for (let j=0; j<size-i; j++) c[i] += buf[j]*buf[j+i];
+            let d=0; while(c[d]>c[d+1]) d++;
+            let maxval=-1, maxpos=-1;
+            for(let i=d; i<size; i++) if(c[i]>maxval){maxval=c[i]; maxpos=i;}
+            let T0 = maxpos, x1=c[T0-1], x2=c[T0], x3=c[T0+1];
+            let a=(x1+x3-2*x2)/2, b=(x3-x1)/2; if(a) T0=T0-b/(2*a);
+            return sr/T0;
+        }
+
+        function process() {
+            if(!isRunning) return;
+            analyser.getFloatTimeDomainData(dataArray);
+            const pitch = autoCorrelate(dataArray, audioCtx.sampleRate);
+            let cents = 0, target = null, idx = -1;
+
+            if(pitch !== -1 && pitch > 60 && pitch < 600) {
+                if(mode === 'auto') {
+                    let minDiff = Infinity;
+                    strings.forEach((s, i) => { let d = Math.abs(pitch - s.freq); if(d < minDiff) { minDiff = d; target = s; idx = i; } });
+                } else { target = strings[currentIdx]; idx = currentIdx; }
+                if(target) cents = 1200 * Math.log2(pitch / target.freq);
+            } else { cents = smoothCents * 0.9; }
+
+            smoothCents += (cents - smoothCents) * 0.2;
+            updateUI(target, pitch, idx);
+            requestAnimationFrame(process);
+        }
+
+        function updateUI(target, freq, idx) {
+            const ptr = document.getElementById('pointer');
+            const noteEl = document.getElementById('note-name');
+            const statusEl = document.getElementById('status-text');
+
+            if(target) {
+                noteEl.textContent = target.note;
+                document.getElementById('freq-val').textContent = freq.toFixed(1) + " Hz";
+                if(mode==='auto') highlight(idx);
+            }
+
+            // 指针位置 -50 ~ +50 => 0% ~ 100%
+            let percent = 50 + smoothCents;
+            percent = Math.max(0, Math.min(100, percent));
+            ptr.style.left = percent + "%";
+
+            // 状态
+            let color = 'var(--neon-cyan)';
+            let status = '';
+            
+            document.querySelectorAll('.string, .peg-group').forEach(el => el.classList.remove('tuned'));
+
+            if(Math.abs(smoothCents) < 5) {
+                color = 'var(--neon-green)';
+                status = 'PERFECT MATCH';
+                if(idx!==-1) {
+                    document.getElementById(`str-${idx}`).classList.add('tuned');
+                    document.getElementById(`peg-${idx}`).classList.add('tuned');
+                }
+            } else if(smoothCents < 0) {
+                color = 'var(--neon-red)';
+                status = 'TOO LOW';
+            } else {
+                color = 'var(--neon-red)';
+                status = 'TOO HIGH';
+            }
+
+            ptr.style.background = color;
+            ptr.style.boxShadow = `0 0 10px #fff, 0 0 20px ${color}`;
+            statusEl.textContent = status;
+            statusEl.style.color = color;
+            statusEl.style.textShadow = `0 0 10px ${color}`;
+        }
+
+        window.setMode = (m) => {
+            mode = m;
+            document.getElementById('btn-auto').classList.toggle('active', m==='auto');
+            document.getElementById('btn-manual').classList.toggle('active', m==='manual');
+            if(m==='auto') clearHighlight();
+        };
+
+        window.selectString = (i) => {
+            setMode('manual');
+            currentIdx = i;
+            highlight(i);
+            playTone(strings[i].freq);
+        };
+
+        function highlight(i) {
+            clearHighlight();
+            if(i!==-1) {
+                document.getElementById(`str-${i}`).classList.add('active');
+                document.getElementById(`peg-${i}`).classList.add('active');
+            }
+        }
+
+        function clearHighlight() {
+            document.querySelectorAll('.string, .peg-group').forEach(el => el.classList.remove('active'));
+        }
+
+        function playTone(f) {
+            const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+            o.type='triangle'; o.frequency.value=f; g.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+0.5);
+            o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+0.5);
+        }
+    </script>
+</body>
+</html>
